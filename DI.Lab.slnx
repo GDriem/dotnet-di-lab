@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="DI.Lab.Api/DI.Lab.Api.csproj" />
+  <Project Path="DI.Lab.Domain/DI.Lab.Domain.csproj" />
+  <Project Path="DI.Lab.Infrastructure/DI.Lab.Infrastructure.csproj" />
+  <Project Path="DI.Lab.Tests/DI.Lab.Tests.csproj" />
+</Solution>

@@ -1,0 +1,429 @@
+{
+  "info": {
+    "name": "DI.Lab API",
+    "description": "Colección para probar todos los endpoints del proyecto DI.Lab — Dependency Injection con .NET 10.\n\n**Variables de entorno:**\n- `baseUrl`: URL base de la API (por defecto http://localhost:5000)\n- `orderId`: se guarda automáticamente al crear una orden",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000",
+      "type": "string"
+    },
+    {
+      "key": "orderId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Orders",
+      "description": "Endpoints de gestión de órdenes",
+      "item": [
+        {
+          "name": "Crear Orden",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const body = pm.response.json();",
+                  "    pm.collectionVariables.set('orderId', body.id);",
+                  "    pm.test('Orden creada con ID', () => {",
+                  "        pm.expect(body.id).to.be.a('string');",
+                  "    });",
+                  "    pm.test('Status es Processing o Completed', () => {",
+                  "        pm.expect(['Processing', 'Completed']).to.include(body.status);",
+                  "    });",
+                  "    console.log('orderId guardado:', body.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"cliente@ejemplo.com\",\n  \"total\": 149.99\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/orders",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders"]
+            },
+            "description": "Crea y procesa una nueva orden.\n\n**Validaciones:**\n- `email` debe tener formato válido\n- `total` es un decimal\n\n**Flujo interno:**\n1. Valida el email\n2. Crea la orden con status `Processing`\n3. Guarda en repositorio\n4. Procesa pago vía `IPaymentGateway`\n5. Envía email de confirmación vía `IEmailService`\n6. Actualiza status a `Completed`\n\nRetorna **201 Created** con la orden y header `Location: /orders/{id}`."
+          },
+          "response": [
+            {
+              "name": "201 - Orden creada exitosamente",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"cliente@ejemplo.com\",\n  \"total\": 149.99\n}"
+                },
+                "url": { "raw": "{{baseUrl}}/orders" }
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                { "key": "Content-Type", "value": "application/json" },
+                { "key": "Location", "value": "/orders/3fa85f64-5717-4562-b3fc-2c963f66afa6" }
+              ],
+              "body": "{\n  \"id\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n  \"customerId\": \"cliente@ejemplo.com\",\n  \"customerEmail\": \"cliente@ejemplo.com\",\n  \"total\": 149.99,\n  \"status\": \"Completed\",\n  \"createdAt\": \"2026-06-10T10:30:00Z\"\n}"
+            },
+            {
+              "name": "400 - Email inválido",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"email-invalido\",\n  \"total\": 149.99\n}"
+                },
+                "url": { "raw": "{{baseUrl}}/orders" }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "body": "{\n  \"error\": \"Email inválido\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Obtener Orden por ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 o 404', () => {",
+                  "    pm.expect([200, 404]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    const body = pm.response.json();",
+                  "    pm.test('Tiene campos requeridos', () => {",
+                  "        pm.expect(body).to.have.property('id');",
+                  "        pm.expect(body).to.have.property('customerEmail');",
+                  "        pm.expect(body).to.have.property('status');",
+                  "        pm.expect(body).to.have.property('total');",
+                  "    });",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/orders/{{orderId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", "{{orderId}}"]
+            },
+            "description": "Recupera una orden por su ID (GUID).\n\nUsa la variable `{{orderId}}` que se guarda automáticamente al ejecutar **Crear Orden**.\n\n**Nota:** El repositorio está decorado con `LoggingOrderRepository` (patrón Decorator vía Scrutor), por lo que cada llamada genera logs en consola con tiempos de ejecución."
+          },
+          "response": [
+            {
+              "name": "200 - Orden encontrada",
+              "originalRequest": {
+                "method": "GET",
+                "url": { "raw": "{{baseUrl}}/orders/3fa85f64-5717-4562-b3fc-2c963f66afa6" }
+              },
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"id\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n  \"customerId\": \"cliente@ejemplo.com\",\n  \"customerEmail\": \"cliente@ejemplo.com\",\n  \"total\": 149.99,\n  \"status\": \"Completed\",\n  \"createdAt\": \"2026-06-10T10:30:00Z\"\n}"
+            },
+            {
+              "name": "404 - Orden no encontrada",
+              "originalRequest": {
+                "method": "GET",
+                "url": { "raw": "{{baseUrl}}/orders/00000000-0000-0000-0000-000000000000" }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "body": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DI Lifetimes",
+      "description": "Endpoints de demostración de los ciclos de vida de DI",
+      "item": [
+        {
+          "name": "Demo Lifetimes (Singleton / Scoped / Transient)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "",
+                  "pm.test('Singleton tiene mismo ID en ambas resoluciones', () => {",
+                  "    pm.expect(body.conclusiones.singleton_mismo_id).to.be.true;",
+                  "});",
+                  "",
+                  "pm.test('Scoped tiene mismo ID en la misma request', () => {",
+                  "    pm.expect(body.conclusiones.scoped_mismo_id).to.be.true;",
+                  "});",
+                  "",
+                  "pm.test('Transient tiene IDs diferentes (nueva instancia cada vez)', () => {",
+                  "    pm.expect(body.conclusiones.transient_mismo_id).to.be.false;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/lifetimes",
+              "host": ["{{baseUrl}}"],
+              "path": ["lifetimes"]
+            },
+            "description": "Demuestra los tres ciclos de vida del contenedor de DI:\n\n| Lifetime | Comportamiento |\n|---|---|\n| **Singleton** | Una instancia para toda la app. Mismo `instanceId` siempre. |\n| **Scoped** | Una instancia por request HTTP. Mismo `instanceId` dentro de la misma request. |\n| **Transient** | Nueva instancia en cada resolución. `instanceId` diferente en cada resolución. |\n\nLlama al endpoint **dos veces seguidas** y compara los `instanceId` del Singleton entre requests."
+          },
+          "response": [
+            {
+              "name": "200 - Resultado de lifetimes",
+              "originalRequest": {
+                "method": "GET",
+                "url": { "raw": "{{baseUrl}}/lifetimes" }
+              },
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"requestId\": \"a1b2c3d4-0000-0000-0000-000000000001\",\n  \"resolución_1\": {\n    \"singleton\": { \"instanceId\": \"aaaa-1111\", \"count\": 1 },\n    \"scoped\":    { \"instanceId\": \"bbbb-2222\", \"count\": 1 },\n    \"transient\": { \"instanceId\": \"cccc-3333\", \"count\": 1 }\n  },\n  \"resolución_2\": {\n    \"singleton\": { \"instanceId\": \"aaaa-1111\", \"count\": 2 },\n    \"scoped\":    { \"instanceId\": \"bbbb-2222\", \"count\": 2 },\n    \"transient\": { \"instanceId\": \"dddd-4444\", \"count\": 1 }\n  },\n  \"conclusiones\": {\n    \"singleton_mismo_id\": true,\n    \"scoped_mismo_id\": true,\n    \"transient_mismo_id\": false\n  }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Keyed Services",
+      "description": "Endpoints de demostración de servicios con clave (Keyed Services)",
+      "item": [
+        {
+          "name": "Notificar vía Console",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Canal es console', () => pm.expect(body.channel).to.equal('console'));",
+                  "pm.test('Enviado exitosamente', () => pm.expect(body.sent).to.be.true);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notify?channel=console",
+              "host": ["{{baseUrl}}"],
+              "path": ["notify"],
+              "query": [
+                {
+                  "key": "channel",
+                  "value": "console",
+                  "description": "Canal de notificación: 'console' o 'sendgrid'"
+                }
+              ]
+            },
+            "description": "Envía una notificación usando el canal `console`.\n\nUtiliza **Keyed Services** de .NET para resolver la implementación correcta de `IEmailService`:\n- `console` → `FakeEmailService` (loguea en consola)\n- `sendgrid` → `SendGridFakeEmailService` (simula envío por SendGrid)\n\nObserva los logs en la consola de la API para ver qué servicio se invocó."
+          },
+          "response": [
+            {
+              "name": "200 - Notificación enviada (console)",
+              "originalRequest": {
+                "method": "POST",
+                "url": { "raw": "{{baseUrl}}/notify?channel=console" }
+              },
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"channel\": \"console\",\n  \"sent\": true\n}"
+            }
+          ]
+        },
+        {
+          "name": "Notificar vía SendGrid",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Canal es sendgrid', () => pm.expect(body.channel).to.equal('sendgrid'));",
+                  "pm.test('Enviado exitosamente', () => pm.expect(body.sent).to.be.true);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notify?channel=sendgrid",
+              "host": ["{{baseUrl}}"],
+              "path": ["notify"],
+              "query": [
+                {
+                  "key": "channel",
+                  "value": "sendgrid",
+                  "description": "Canal de notificación: 'console' o 'sendgrid'"
+                }
+              ]
+            },
+            "description": "Envía una notificación usando el canal `sendgrid`.\n\nResuelve `SendGridFakeEmailService` via **Keyed Services** de .NET con clave `\"sendgrid\"`."
+          },
+          "response": [
+            {
+              "name": "200 - Notificación enviada (sendgrid)",
+              "originalRequest": {
+                "method": "POST",
+                "url": { "raw": "{{baseUrl}}/notify?channel=sendgrid" }
+              },
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"channel\": \"sendgrid\",\n  \"sent\": true\n}"
+            }
+          ]
+        },
+        {
+          "name": "Notificar - Canal inválido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "const body = pm.response.json();",
+                  "pm.test('Tiene mensaje de error', () => {",
+                  "    pm.expect(body).to.have.property('error');",
+                  "    pm.expect(body.error).to.include('Canal desconocido');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notify?channel=whatsapp",
+              "host": ["{{baseUrl}}"],
+              "path": ["notify"],
+              "query": [
+                {
+                  "key": "channel",
+                  "value": "whatsapp",
+                  "description": "Canal inválido para ver el error"
+                }
+              ]
+            },
+            "description": "Prueba con un canal inválido para verificar el manejo de errores.\n\nEspera un **400 Bad Request** con mensaje de error explicando los canales válidos."
+          },
+          "response": [
+            {
+              "name": "400 - Canal desconocido",
+              "originalRequest": {
+                "method": "POST",
+                "url": { "raw": "{{baseUrl}}/notify?channel=whatsapp" }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "body": "{\n  \"error\": \"Canal desconocido: 'whatsapp'. Usa 'console' o 'sendgrid'.\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Decorator Pattern",
+      "description": "Endpoints de demostración del patrón Decorator con Scrutor",
+      "item": [
+        {
+          "name": "Demo Decorator (LoggingOrderRepository)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "",
+                  "pm.test('Respuesta tiene saved y retrieved', () => {",
+                  "    pm.expect(body).to.have.property('saved');",
+                  "    pm.expect(body).to.have.property('retrieved');",
+                  "});",
+                  "",
+                  "pm.test('saved y retrieved tienen el mismo ID', () => {",
+                  "    pm.expect(body.saved.id).to.equal(body.retrieved.id);",
+                  "});",
+                  "",
+                  "pm.test('Email es decorator@demo.com', () => {",
+                  "    pm.expect(body.saved.customerEmail).to.equal('decorator@demo.com');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/decorator-demo",
+              "host": ["{{baseUrl}}"],
+              "path": ["decorator-demo"]
+            },
+            "description": "Demuestra el **patrón Decorator** aplicado con **Scrutor**.\n\n`IOrderRepository` está configurado como:\n```\nInMemoryOrderRepository  ←  envuelto por  →  LoggingOrderRepository\n```\n\nEl decorator `LoggingOrderRepository` intercepta transparentemente cada llamada al repositorio y agrega:\n- Log de inicio de operación\n- Log de fin con tiempo de ejecución (ms)\n\nObserva la consola de la API para ver los logs del decorator en acción."
+          },
+          "response": [
+            {
+              "name": "200 - Demo decorator exitoso",
+              "originalRequest": {
+                "method": "GET",
+                "url": { "raw": "{{baseUrl}}/decorator-demo" }
+              },
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"saved\": {\n    \"id\": \"f47ac10b-58cc-4372-a567-0e02b2c3d479\",\n    \"customerId\": \"demo-customer\",\n    \"customerEmail\": \"decorator@demo.com\",\n    \"total\": 99.99,\n    \"status\": \"Completed\",\n    \"createdAt\": \"2026-06-10T10:30:00Z\"\n  },\n  \"retrieved\": {\n    \"id\": \"f47ac10b-58cc-4372-a567-0e02b2c3d479\",\n    \"customerId\": \"demo-customer\",\n    \"customerEmail\": \"decorator@demo.com\",\n    \"total\": 99.99,\n    \"status\": \"Completed\",\n    \"createdAt\": \"2026-06-10T10:30:00Z\"\n  }\n}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
